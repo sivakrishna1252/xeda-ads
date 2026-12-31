@@ -12,12 +12,13 @@ const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const DELAY_BETWEEN_MESSAGES_MS = 300;
+const APP_USER = String(process.env.APP_USER || '').trim();
 const APP_PASSWORD = process.env.APP_PASSWORD || '';
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 const COOKIE_NAME = 'xeda_ads_session';
 
-if (process.env.NODE_ENV === 'production' && !APP_PASSWORD) {
-  console.error('APP_PASSWORD is required when NODE_ENV=production.');
+if (process.env.NODE_ENV === 'production' && (!APP_USER || !APP_PASSWORD)) {
+  console.error('APP_USER and APP_PASSWORD are required when NODE_ENV=production.');
   process.exit(1);
 }
 
@@ -491,14 +492,20 @@ function currentSession(req) {
   return session;
 }
 
-function passwordsMatch(input) {
+function secretsMatch(input, expected) {
   const a = Buffer.from(String(input || ''));
-  const b = Buffer.from(APP_PASSWORD);
+  const b = Buffer.from(String(expected || ''));
   if (a.length !== b.length) {
     crypto.timingSafeEqual(Buffer.alloc(32), Buffer.alloc(32));
     return false;
   }
   return crypto.timingSafeEqual(a, b);
+}
+
+function loginMatches(user, password) {
+  const userOk = !APP_USER || secretsMatch(String(user || '').trim().toLowerCase(), APP_USER.toLowerCase());
+  const passOk = secretsMatch(password, APP_PASSWORD);
+  return userOk && passOk;
 }
 
 function loginBlocked(ip) {
@@ -526,16 +533,20 @@ app.get('/api/health', (req, res) => {
 });
 
 app.get('/api/session', (req, res) => {
-  res.json({ authRequired: !!APP_PASSWORD, authenticated: !APP_PASSWORD || !!currentSession(req) });
+  res.json({
+    authRequired: !!APP_PASSWORD,
+    userRequired: !!APP_USER,
+    authenticated: !APP_PASSWORD || !!currentSession(req),
+  });
 });
 
 app.post('/api/login', (req, res) => {
   if (!APP_PASSWORD) return res.json({ ok: true, authRequired: false });
   const ip = req.ip || 'unknown';
   if (loginBlocked(ip)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
-  if (!passwordsMatch(req.body?.password)) {
+  if (!loginMatches(req.body?.user, req.body?.password)) {
     noteLoginFail(ip);
-    return res.status(401).json({ error: 'Wrong password.' });
+    return res.status(401).json({ error: APP_USER ? 'Wrong ID or password.' : 'Wrong password.' });
   }
   loginFails.delete(ip);
   const sid = crypto.randomBytes(24).toString('hex');

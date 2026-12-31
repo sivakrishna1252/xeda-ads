@@ -37,7 +37,7 @@ Open ports **80** and **443**. Port **6042** stays on loopback.
 | ID | `xeda-ads-env` |
 | File | production env (see `.env.example`) |
 
-Required keys: `APP_PASSWORD`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`.
+Required keys: `APP_USER`, `APP_PASSWORD`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`.
 
 Do **not** enable discard-after-1-day.
 
