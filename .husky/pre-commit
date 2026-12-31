@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+# Compulsory quality gate (Hax Jenkins). Jenkins does NOT re-run these checks.
+set -e
+
+npx lint-staged
+
+npm run lint --if-present
+npm test --if-present
+
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  docker build -t xeda-ads:precommit .
+else
+  echo "pre-commit: Docker daemon unavailable — skipping image build (Jenkins will still build)."
+fi

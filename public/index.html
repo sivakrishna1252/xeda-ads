@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp Broadcaster</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1d2129; --muted: #6b7280; --border: #e3e5e8;
+    --accent: #128c7e; --accent-ink: #fff; --danger: #c0392b; --warn: #b7791f; --ok: #1e8e3e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .step { background: var(--accent); color: var(--accent-ink); border-radius: 50%; width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: 12px; }
+  label { display: block; font-weight: 600; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input[type=text], input[type=password], input[type=number], input[type=datetime-local], select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; background: #fff; color: inherit;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; cursor: pointer; color: var(--text); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .msg { font-size: 13px; margin-top: 8px; }
+  .msg.err { color: var(--danger); } .msg.ok { color: var(--ok); } .msg.warn { color: var(--warn); }
+  .preview { background: #e7f3ef; border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; font-size: 13px; margin-top: 8px; }
+  .photo-prev { max-width: 220px; max-height: 220px; border-radius: 8px; margin-top: 8px; display: block; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+  .stat { border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .bar div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: var(--border); }
+  .badge.running { background: #d1fae5; color: #065f46; } .badge.waiting { background: #e0e7ff; color: #3730a3; }
+  .badge.scheduled { background: #e0e7ff; color: #3730a3; }
+  .badge.paused { background: #fef3c7; color: #92400e; } .badge.done { background: #d1fae5; color: #065f46; }
+  .badge.missed, .badge.stopped { background: #fee2e2; color: #991b1b; }
+  .log { max-height: 220px; overflow: auto; font-size: 12px; font-family: ui-monospace, Menlo, monospace; background: #fafafa; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+  .hidden { display: none !important; }
+  #loginGate { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: grid; place-items: center; padding: 16px; }
+  #loginGate .card { width: min(380px, 100%); margin: 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .topbar h1 { margin: 0; }
+  .modal { position: fixed; inset: 0; z-index: 50; background: rgba(17, 24, 39, .45); display: grid; place-items: center; padding: 16px; }
+  .modal-card { width: min(420px, 100%); background: #fff; border-radius: 12px; padding: 20px 20px 16px; box-shadow: 0 16px 40px rgba(0,0,0,.18); }
+  .modal-card h3 { margin: 0 0 8px; font-size: 16px; }
+  .modal-card p { margin: 0 0 16px; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 4px 6px; border-top: 1px solid var(--border); vertical-align: top; }
+</style>
+</head>
+<body>
+<div id="loginGate" class="hidden">
+  <div class="card">
+    <h2>Sign in</h2>
+    <p class="muted">Xeda Ads WhatsApp broadcaster</p>
+    <label>Password</label>
+    <input id="loginPassword" type="password" autocomplete="current-password">
+    <div class="actions">
+      <button class="primary" id="loginBtn" type="button">Sign in</button>
+    </div>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+</div>
+<main>
+  <div class="topbar">
+    <h1>WhatsApp Broadcaster</h1>
+    <button id="logoutBtn" class="hidden" type="button">Sign out</button>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="card">
+    <details id="settingsBox">
+      <summary>Settings (Meta Cloud API) <span id="settingsStatus" class="muted"></span></summary>
+      <div class="row">
+        <div><label>Access token (permanent system user token recommended)</label><input id="token" type="password" autocomplete="off"></div>
+        <div><label>Phone number ID</label><input id="phoneNumberId" type="text"></div>
+        <div><label>WhatsApp Business Account ID (for loading templates)</label><input id="wabaId" type="text"></div>
+        <div class="row">
+          <div><label>API version</label><input id="apiVersion" type="text" placeholder="v23.0"></div>
+          <div><label>Default country code</label><input id="defaultCountryCode" type="text" placeholder="91"></div>
+        </div>
+      </div>
+      <p class="muted">The default country code is added to 10-digit numbers. Settings are saved to <code>data/config.json</code> on this machine.</p>
+      <div class="actions">
+        <button class="primary" id="saveSettings">Save</button>
+        <button id="checkConn">Check connection</button>
+      </div>
+      <div id="settingsMsg" class="msg"></div>
+    </details>
+  </div>
+
+  <!-- MESSAGE -->
+  <div class="card">
+    <h2><span class="step">1</span>Message</h2>
+    <div class="actions" style="margin-top:0">
+      <button id="loadTemplates">Load approved templates</button>
+      <span class="muted">or <a href="#" id="manualToggle">enter template manually</a></span>
+    </div>
+    <div id="tplMsg" class="msg"></div>
+
+    <div id="tplPick" class="hidden">
+      <label>Template</label>
+      <select id="tplSelect"></select>
+    </div>
+
+    <div id="manualBox" class="hidden row">
+      <div><label>Template name</label><input id="mName" type="text" placeholder="e.g. diwali_offer"></div>
+      <div><label>Language code</label><input id="mLang" type="text" placeholder="en / en_US / hi"></div>
+      <div><label>Header</label>
+        <select id="mHeader"><option value="IMAGE">Image</option><option value="NONE">None</option></select></div>
+      <div><label>Body variables (one per line, in order: {{1}}, {{2}}, …)</label><textarea id="mVars" rows="3"></textarea></div>
+    </div>
+
+    <div id="tplDetails" class="hidden">
+      <div id="tplPreview" class="preview"></div>
+      <div id="headerVarsBox"></div>
+      <div id="bodyVarsBox"></div>
+      <div id="tplWarn" class="msg warn"></div>
+    </div>
+
+    <div id="photoBox">
+      <label>Photo (JPG/PNG, under 5 MB): goes in the template's image header</label>
+      <input type="file" id="photoInput" accept="image/jpeg,image/png">
+      <img id="photoPrev" class="photo-prev hidden" alt="">
+      <div id="photoMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- CONTACTS -->
+  <div class="card">
+    <h2><span class="step">2</span>Contacts</h2>
+    <label>CSV or Excel file (a column named phone / mobile / number, or the first numeric column)</label>
+    <input type="file" id="contactsInput" accept=".csv,.xlsx,.xls">
+    <div id="contactsMsg" class="msg"></div>
+  </div>
+
+  <!-- TEST -->
+  <div class="card">
+    <h2><span class="step">3</span>Send a test</h2>
+    <div class="row">
+      <div><label>Test number</label><input id="testTo" type="text" placeholder="9198xxxxxxxx"></div>
+      <div style="align-self:end"><button class="primary" id="sendTest">Send test now</button></div>
+    </div>
+    <div>
+      <label>Schedule this test</label>
+      <input id="testAt" type="datetime-local">
+    </div>
+    <p class="muted">Sends only this one number, not the contact list. The server must stay running at that time.</p>
+    <div class="actions">
+      <button id="scheduleTest">Schedule test</button>
+      <button id="cancelTest" class="hidden danger">Cancel test</button>
+      <button id="sendScheduledTest" class="hidden primary">Send test now</button>
+    </div>
+    <p class="muted" id="testWhen"></p>
+    <div id="testMsg" class="msg"></div>
+  </div>
+
+  <!-- BROADCAST -->
+  <div class="card">
+    <h2><span class="step">4</span>Broadcast</h2>
+    <div class="row">
+      <div><label>Messages per batch</label><input id="batchSize" type="number" min="1" value="100"></div>
+      <div><label>Wait between batches (minutes)</label><input id="intervalMin" type="number" min="0" step="any" value="30"></div>
+    </div>
+    <div>
+      <label>Schedule start (optional)</label>
+      <input id="scheduleAt" type="datetime-local">
+    </div>
+    <p class="muted">Pick a date and time, then Schedule. The server stays on, so a send planned for tomorrow still starts even if this browser is closed. If the server is down at that time, nothing is sent until you press Send now.</p>
+    <p class="muted" id="estimate"></p>
+    <div class="actions">
+      <button class="primary" id="startBtn">Start now</button>
+      <button id="scheduleBtn">Schedule</button>
+      <button id="pauseBtn" class="hidden">Pause</button>
+      <button id="resumeBtn" class="hidden primary">Resume</button>
+      <button id="nowBtn" class="hidden">Send next batch now</button>
+      <button id="sendNowBtn" class="hidden primary">Send now</button>
+      <button id="stopBtn" class="hidden danger">Stop</button>
+      <button id="retryBtn" class="hidden">Retry failed</button>
+      <a id="exportLink" class="hidden" href="/api/campaign/export.csv">Download results CSV</a>
+    </div>
+    <div id="startMsg" class="msg"></div>
+
+    <div id="campaignBox" class="hidden">
+      <p style="margin:14px 0 6px">Status: <span id="cStatus" class="badge"></span> <span id="cTemplate" class="muted"></span> <span id="cNext" class="muted"></span></p>
+      <div class="bar"><div id="cBar"></div></div>
+      <div class="stats">
+        <div class="stat"><b id="cTotal">0</b>Total</div>
+        <div class="stat"><b id="cSent">0</b>Sent</div>
+        <div class="stat"><b id="cFailed">0</b>Failed</div>
+        <div class="stat"><b id="cPending">0</b>Pending</div>
+      </div>
+      <label>Activity</label>
+      <div id="cLog" class="log"></div>
+      <div id="failBox" class="hidden">
+        <label>Failed numbers</label>
+        <div class="log"><table id="failTable"></table></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="muted">"Sent" means Meta accepted the message. Delivered/read receipts would need a public webhook, which this local app doesn't set up.</p>
+</main>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <h3 id="modalTitle">Confirm</h3>
+    <p id="modalText"></p>
+    <div class="actions" style="margin-top:0; justify-content:flex-end">
+      <button id="modalCancel" type="button">Cancel</button>
+      <button id="modalOk" class="primary" type="button">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function show(el, text, kind = '') { el.className = 'msg ' + kind; el.textContent = text; }
+function ask(message, { title = 'Confirm', ok = 'OK', danger = false } = {}) {
+  return new Promise(resolve => {
+    const root = $('modal');
+    $('modalTitle').textContent = title;
+    $('modalText').textContent = message;
+    const okBtn = $('modalOk');
+    okBtn.textContent = ok;
+    okBtn.className = danger ? 'danger' : 'primary';
+    root.classList.remove('hidden');
+    okBtn.focus();
+    let done = false;
+    const finish = (yes) => {
+      if (done) return;
+      done = true;
+      root.classList.add('hidden');
+      document.removeEventListener('keydown', onKey);
+      resolve(yes);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') finish(false);
+      if (e.key === 'Enter') finish(true);
+    };
+    okBtn.onclick = () => finish(true);
+    $('modalCancel').onclick = () => finish(false);
+    document.addEventListener('keydown', onKey);
+  });
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, { credentials: 'same-origin', ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && url !== '/api/login') {
+    showLogin();
+    throw new Error(data.error || 'Sign in required.');
+  }
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+
+// ---------- settings ----------
+const settingFields = ['token', 'phoneNumberId', 'wabaId', 'apiVersion', 'defaultCountryCode'];
+async function loadSettings() {
+  const c = await api('/api/config');
+  settingFields.forEach(f => $(f).value = c[f] || '');
+  const ready = c.hasToken && c.phoneNumberId;
+  $('settingsStatus').textContent = ready ? ' ✓ configured' : ' (not set)';
+  if (!ready) $('settingsBox').open = true;
+}
+async function saveSettings() {
+  const body = {}; settingFields.forEach(f => body[f] = $(f).value);
+  await post('/api/config', body);
+  await loadSettings();
+}
+$('saveSettings').onclick = async () => {
+  try { await saveSettings(); show($('settingsMsg'), 'Saved.', 'ok'); }
+  catch (e) { show($('settingsMsg'), e.message, 'err'); }
+};
+$('checkConn').onclick = async () => {
+  show($('settingsMsg'), 'Checking…');
+  try {
+    await saveSettings();
+    const i = await api('/api/check');
+    show($('settingsMsg'), `Connected: ${i.verified_name} (${i.display_phone_number}), quality ${i.quality_rating || '?'}, tier ${i.messaging_limit_tier || '?'}`, 'ok');
+  } catch (e) { show($('settingsMsg'), e.message, 'err'); }
+};
+
+// ---------- templates ----------
+let templates = [], manual = false;
+function placeholders(text) {
+  return [...new Set([...(text || '').matchAll(/\{\{\s*([\w]+)\s*\}\}/g)].map(m => m[1]))];
+}
+function varInputs(boxId, title, keys, prefix) {
+  $(boxId).innerHTML = keys.length ? `<label>${title}</label>` + keys.map(k =>
+    `<input type="text" data-${prefix}="${esc(k)}" placeholder="{{${esc(k)}}}" style="margin-bottom:6px">`).join('') : '';
+}
+$('loadTemplates').onclick = async () => {
+  show($('tplMsg'), 'Loading…');
+  try {
+    await saveSettings();
+    templates = await api('/api/templates');
+    if (!templates.length) return show($('tplMsg'), 'No approved templates found. Create one in WhatsApp Manager first.', 'warn');
+    $('tplSelect').innerHTML = templates.map((t, i) =>
+      `<option value="${i}">${esc(t.name)} (${esc(t.language)}) · ${esc(t.category)}</option>`).join('');
+    setManual(false);
+    $('tplPick').classList.remove('hidden');
+    show($('tplMsg'), `${templates.length} approved templates.`, 'ok');
+    renderTemplate();
+  } catch (e) { show($('tplMsg'), e.message, 'err'); }
+};
+$('tplSelect').onchange = renderTemplate;
+function currentTemplate() { return templates[$('tplSelect').value]; }
+function renderTemplate() {
+  const t = currentTemplate(); if (!t) return;
+  const header = t.components.find(c => c.type === 'HEADER');
+  const body = t.components.find(c => c.type === 'BODY');
+  const footer = t.components.find(c => c.type === 'FOOTER');
+  const buttons = t.components.find(c => c.type === 'BUTTONS');
+  $('tplDetails').classList.remove('hidden');
+  $('tplPreview').textContent =
+    (header ? `[Header: ${header.format}${header.text ? ' · ' + header.text : ''}]\n` : '') +
+    (body?.text || '') + (footer ? `\n\n${footer.text}` : '') +
+    (buttons ? '\n\n' + buttons.buttons.map(b => `[${b.text}]`).join(' ') : '');
+  varInputs('headerVarsBox', 'Header variables', header?.format === 'TEXT' ? placeholders(header.text) : [], 'hv');
+  varInputs('bodyVarsBox', 'Body variables (same for every contact)', placeholders(body?.text), 'bv');
+  $('photoBox').classList.toggle('hidden', header?.format !== 'IMAGE');
+  const warn = [];
+  if (header && ['VIDEO', 'DOCUMENT', 'LOCATION'].includes(header.format)) warn.push(`${header.format} headers aren't supported by this app.`);
+  if (buttons?.buttons.some(b => b.type === 'URL' && /\{\{/.test(b.url || ''))) warn.push('This template has a dynamic URL button, which this app does not fill. Sending will likely fail.');
+  $('tplWarn').textContent = warn.join(' ');
+  updateEstimate();
+}
+function setManual(on) {
+  manual = on;
+  $('manualBox').classList.toggle('hidden', !on);
+  $('tplPick').classList.toggle('hidden', on || !templates.length);
+  $('tplDetails').classList.toggle('hidden', on || !templates.length);
+  if (on) $('photoBox').classList.toggle('hidden', $('mHeader').value !== 'IMAGE');
+}
+$('manualToggle').onclick = e => { e.preventDefault(); setManual(!manual); };
+$('mHeader').onchange = () => $('photoBox').classList.toggle('hidden', $('mHeader').value !== 'IMAGE');
+
+function buildMessage() {
+  if (manual) {
+    const name = $('mName').value.trim(), language = $('mLang').value.trim();
+    if (!name || !language) throw new Error('Enter the template name and language code.');
+    const vars = $('mVars').value.split('\n').map(s => s.trim()).filter(Boolean);
+    return { templateName: name, language, headerFormat: $('mHeader').value,
+      bodyParams: vars.map((v, i) => ({ key: String(i + 1), value: v })) };
+  }
+  const t = currentTemplate();
+  if (!t) throw new Error('Load and pick a template first.');
+  const collect = attr => [...document.querySelectorAll(`[data-${attr}]`)].map(el => {
+    if (!el.value.trim()) throw new Error(`Fill in variable {{${el.dataset[attr]}}}.`);
+    return { key: el.dataset[attr], value: el.value.trim() };
+  });
+  const header = t.components.find(c => c.type === 'HEADER');
+  return { templateName: t.name, language: t.language, headerFormat: header?.format || 'NONE',
+    headerParams: collect('hv'), bodyParams: collect('bv') };
+}
+
+// ---------- photo ----------
+$('photoInput').onchange = async () => {
+  const f = $('photoInput').files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('photo', f);
+  show($('photoMsg'), 'Uploading…');
+  try {
+    const p = await api('/api/photo', { method: 'POST', body: fd });
+    showPhoto(p); show($('photoMsg'), 'Photo ready.', 'ok');
+  } catch (e) { show($('photoMsg'), e.message, 'err'); }
+};
+function showPhoto(p) { $('photoPrev').src = p.url; $('photoPrev').classList.remove('hidden'); }
+
+// ---------- contacts ----------
+let contactCount = 0;
+$('contactsInput').onchange = async () => {
+  const f = $('contactsInput').files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  show($('contactsMsg'), 'Reading…');
+  try { renderContacts(await api('/api/contacts', { method: 'POST', body: fd })); }
+  catch (e) { show($('contactsMsg'), e.message, 'err'); }
+};
+function renderContacts(c) {
+  contactCount = c.count;
+  const el = $('contactsMsg'); el.className = 'msg';
+  el.innerHTML = `<b>${c.count}</b> valid numbers from <b>${esc(c.fileName)}</b>` +
+    (c.column ? ` (column "${esc(c.column)}")` : '') +
+    (c.duplicates ? ` · ${c.duplicates} duplicates removed` : '') +
+    (c.invalidCount ? ` · <span style="color:var(--danger)">${c.invalidCount} invalid skipped</span>` : '') +
+    `<div class="muted">e.g. ${c.sample.map(esc).join(', ')}</div>` +
+    (c.invalidCount ? `<div class="muted">Invalid: ${c.invalid.slice(0, 10).map(esc).join(', ')}${c.invalidCount > 10 ? '…' : ''}</div>` : '');
+  updateEstimate();
+}
+
+// ---------- test ----------
+$('testTo').value = localStorage.getItem('testTo') || '';
+$('sendTest').onclick = async () => {
+  try {
+    const message = buildMessage();
+    localStorage.setItem('testTo', $('testTo').value);
+    show($('testMsg'), 'Sending…');
+    const r = await post('/api/test', { to: $('testTo').value, message });
+    show($('testMsg'), `Test sent to ${r.to}. Check the phone.`, 'ok');
+  } catch (e) { show($('testMsg'), e.message, 'err'); }
+};
+let testJob = null;
+function renderTestJob(t) {
+  testJob = t;
+  const waiting = t && (t.status === 'scheduled' || t.status === 'missed');
+  $('scheduleTest').classList.toggle('hidden', !!waiting);
+  $('testAt').disabled = !!waiting;
+  $('cancelTest').classList.toggle('hidden', !waiting);
+  $('sendScheduledTest').classList.toggle('hidden', !(t && t.status === 'missed'));
+  tickTest();
+}
+function tickTest() {
+  const t = testJob;
+  const el = $('testWhen');
+  if (!el) return;
+  if (!t) { el.textContent = ''; return; }
+  if (t.status === 'scheduled') el.textContent = `Test to ${t.to} at ${new Date(t.scheduledAt).toLocaleString()} · in ${fmtRemaining(t.scheduledAt - Date.now())}`;
+  else if (t.status === 'missed') el.textContent = `Test to ${t.to} was not sent. The scheduled time passed.`;
+  else if (t.status === 'sent') el.textContent = `Last scheduled test was sent to ${t.to}.`;
+  else if (t.status === 'failed') el.textContent = `Scheduled test to ${t.to} failed: ${t.error || ''}`;
+  else if (t.status === 'cancelled') el.textContent = 'Scheduled test cancelled.';
+  else el.textContent = '';
+}
+$('scheduleTest').onclick = async () => {
+  try {
+    const raw = $('testAt').value;
+    if (!raw) throw new Error('Pick a date and time.');
+    const scheduledAt = new Date(raw).getTime();
+    if (!Number.isFinite(scheduledAt)) throw new Error('Pick a date and time.');
+    if (scheduledAt <= Date.now()) throw new Error('Pick a time in the future.');
+    const message = buildMessage();
+    const when = new Date(scheduledAt).toLocaleString();
+    if (!await ask(`Send one test to ${$('testTo').value.trim()} at ${when}?`, { title: 'Schedule test', ok: 'Schedule test' })) return;
+    localStorage.setItem('testTo', $('testTo').value);
+    show($('testMsg'), 'Scheduling test…');
+    renderTestJob(await post('/api/test/schedule', { to: $('testTo').value, message, scheduledAt }));
+    show($('testMsg'), `Test scheduled for ${when}.`, 'ok');
+  } catch (e) { show($('testMsg'), e.message, 'err'); }
+};
+$('cancelTest').onclick = async () => {
+  if (!await ask('Cancel this scheduled test?', { title: 'Cancel test', ok: 'Cancel test', danger: true })) return;
+  try { renderTestJob(await post('/api/test/cancel')); show($('testMsg'), 'Scheduled test cancelled.', 'ok'); }
+  catch (e) { show($('testMsg'), e.message, 'err'); }
+};
+$('sendScheduledTest').onclick = async () => {
+  if (!await ask('Send this test now?', { title: 'Send test', ok: 'Send' })) return;
+  try {
+    show($('testMsg'), 'Sending…');
+    renderTestJob(await post('/api/test/send-now'));
+    show($('testMsg'), 'Test sent. Check the phone.', 'ok');
+  } catch (e) { show($('testMsg'), e.message, 'err'); }
+};
+
+// ---------- broadcast ----------
+function localInputValue(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function updateEstimate() {
+  const n = contactCount, b = +$('batchSize').value, m = +$('intervalMin').value;
+  if (!n || !(b > 0)) return $('estimate').textContent = '';
+  const batches = Math.ceil(n / b), mins = (batches - 1) * m;
+  const when = $('scheduleAt').value ? ` Starts ${new Date($('scheduleAt').value).toLocaleString()}.` : '';
+  $('estimate').textContent = `${n} contacts → ${batches} batch${batches > 1 ? 'es' : ''}, about ${mins >= 60 ? (mins / 60).toFixed(1) + ' hours' : Math.round(mins) + ' min'} total.${when}`;
+}
+$('batchSize').oninput = $('intervalMin').oninput = $('scheduleAt').oninput = updateEstimate;
+$('scheduleAt').onfocus = () => { $('scheduleAt').min = localInputValue(new Date()); };
+
+$('startBtn').onclick = async () => {
+  try {
+    const message = buildMessage();
+    if (!await ask(`Start broadcasting "${message.templateName}" to ${contactCount} contacts?`, { title: 'Start broadcast', ok: 'Start now' })) return;
+    show($('startMsg'), 'Starting…');
+    await post('/api/campaign/start', { message, batchSize: $('batchSize').value, intervalMin: $('intervalMin').value });
+    show($('startMsg'), '');
+    poll();
+  } catch (e) { show($('startMsg'), e.message, 'err'); }
+};
+$('scheduleBtn').onclick = async () => {
+  try {
+    const raw = $('scheduleAt').value;
+    if (!raw) throw new Error('Pick a date and time.');
+    const scheduledAt = new Date(raw).getTime();
+    if (!Number.isFinite(scheduledAt)) throw new Error('Pick a date and time.');
+    if (scheduledAt <= Date.now()) throw new Error('Pick a time in the future.');
+    const message = buildMessage();
+    const when = new Date(scheduledAt).toLocaleString();
+    if (!await ask(`Schedule "${message.templateName}" to ${contactCount} contacts at ${when}?`, { title: 'Schedule broadcast', ok: 'Schedule' })) return;
+    show($('startMsg'), 'Scheduling…');
+    renderCampaign(await post('/api/campaign/schedule', {
+      message, batchSize: $('batchSize').value, intervalMin: $('intervalMin').value, scheduledAt,
+    }));
+    show($('startMsg'), `Scheduled for ${when}. The server will start it at that time.`, 'ok');
+  } catch (e) { show($('startMsg'), e.message, 'err'); }
+};
+const action = (btn, url, confirmText, askOpts) => $(btn).onclick = async () => {
+  if (confirmText && !await ask(confirmText, askOpts)) return;
+  try { renderCampaign(await post(url)); show($('startMsg'), ''); } catch (e) { show($('startMsg'), e.message, 'err'); }
+};
+action('pauseBtn', '/api/campaign/pause');
+action('resumeBtn', '/api/campaign/resume');
+action('nowBtn', '/api/campaign/send-next-now');
+action('sendNowBtn', '/api/campaign/send-now', 'Start this broadcast now?', { title: 'Send now', ok: 'Send now' });
+action('retryBtn', '/api/campaign/retry-failed');
+$('stopBtn').onclick = async () => {
+  const cancelling = campaign && (campaign.status === 'scheduled' || campaign.status === 'missed');
+  const text = cancelling
+    ? 'Cancel this schedule? Nothing will be sent.'
+    : 'Stop this broadcast? Pending contacts will not be sent.';
+  if (!await ask(text, { title: cancelling ? 'Cancel schedule' : 'Stop broadcast', ok: cancelling ? 'Cancel schedule' : 'Stop', danger: true })) return;
+  try { renderCampaign(await post('/api/campaign/stop')); show($('startMsg'), ''); }
+  catch (e) { show($('startMsg'), e.message, 'err'); }
+};
+
+let campaign = null;
+function renderCampaign(c) {
+  campaign = c;
+  const active = c && ['running', 'waiting', 'paused', 'scheduled', 'missed'].includes(c.status);
+  $('campaignBox').classList.toggle('hidden', !c);
+  $('startBtn').classList.toggle('hidden', !!active);
+  $('scheduleBtn').classList.toggle('hidden', !!active);
+  $('scheduleAt').disabled = !!active;
+  $('pauseBtn').classList.toggle('hidden', !(c && ['running', 'waiting'].includes(c.status)));
+  $('resumeBtn').classList.toggle('hidden', !(c && c.status === 'paused'));
+  $('nowBtn').classList.toggle('hidden', !(c && c.status === 'waiting'));
+  $('sendNowBtn').classList.toggle('hidden', !(c && c.status === 'missed'));
+  $('stopBtn').classList.toggle('hidden', !active);
+  if (c && (c.status === 'scheduled' || c.status === 'missed')) $('stopBtn').textContent = 'Cancel schedule';
+  else $('stopBtn').textContent = 'Stop';
+  $('retryBtn').classList.toggle('hidden', !(c && c.counts.failed && ['done', 'stopped', 'paused'].includes(c.status)));
+  $('exportLink').classList.toggle('hidden', !c);
+  if (!c) return;
+  $('cStatus').textContent = c.status; $('cStatus').className = 'badge ' + c.status;
+  $('cTemplate').textContent = `· ${c.templateName} · ${c.batchSize} every ${c.intervalMin} min · batch ${c.batchNo}`;
+  $('cTotal').textContent = c.total; $('cSent').textContent = c.counts.sent;
+  $('cFailed').textContent = c.counts.failed; $('cPending').textContent = c.counts.pending;
+  $('cBar').style.width = (100 * (c.total - c.counts.pending) / c.total) + '%';
+  $('cLog').innerHTML = c.log.map(l => `<div>${new Date(l.at).toLocaleTimeString()}  ${esc(l.msg)}</div>`).join('');
+  $('failBox').classList.toggle('hidden', !c.failures.length);
+  $('failTable').innerHTML = c.failures.map(f => `<tr><td>${esc(f.phone)}</td><td>${esc(f.error)}</td></tr>`).join('');
+  tickCountdown();
+}
+function fmtRemaining(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  return `${m}m ${String(sec).padStart(2, '0')}s`;
+}
+function tickCountdown() {
+  const c = campaign;
+  if (c && c.status === 'waiting' && c.nextBatchAt) {
+    $('cNext').textContent = `· next batch in ${fmtRemaining(c.nextBatchAt - Date.now())}`;
+  } else if (c && c.status === 'scheduled' && c.scheduledAt) {
+    $('cNext').textContent = `· starts ${new Date(c.scheduledAt).toLocaleString()} · in ${fmtRemaining(c.scheduledAt - Date.now())}`;
+  } else if (c && c.status === 'missed') {
+    $('cNext').textContent = '· scheduled time passed, nothing was sent';
+  } else $('cNext').textContent = '';
+}
+setInterval(() => { tickCountdown(); tickTest(); }, 1000);
+
+let pollTimer = null;
+async function poll() {
+  clearTimeout(pollTimer);
+  try { renderCampaign(await api('/api/campaign')); } catch {}
+  try { renderTestJob(await api('/api/test-job')); } catch {}
+  const soon = (campaign && campaign.status === 'scheduled' && campaign.scheduledAt - Date.now() < 120000)
+    || (testJob && testJob.status === 'scheduled' && testJob.scheduledAt - Date.now() < 120000);
+  pollTimer = setTimeout(poll, (campaign && campaign.status === 'running') || soon ? 1500 : 5000);
+}
+
+function showLogin() {
+  $('loginGate').classList.remove('hidden');
+  $('logoutBtn').classList.add('hidden');
+  $('loginPassword').focus();
+}
+function hideLogin() { $('loginGate').classList.add('hidden'); }
+
+async function bootApp() {
+  await loadSettings();
+  const d = await api('/api/draft');
+  if (d.photo) showPhoto(d.photo);
+  if (d.contacts) renderContacts(d.contacts);
+  poll();
+  if ($('wabaId').value) $('loadTemplates').click();
+}
+
+$('loginBtn').onclick = async () => {
+  try {
+    show($('loginMsg'), 'Signing in…');
+    await post('/api/login', { password: $('loginPassword').value });
+    $('loginPassword').value = '';
+    show($('loginMsg'), '');
+    hideLogin();
+    $('logoutBtn').classList.remove('hidden');
+    await bootApp();
+  } catch (e) { show($('loginMsg'), e.message, 'err'); }
+};
+$('loginPassword').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
+$('logoutBtn').onclick = async () => {
+  await post('/api/logout');
+  location.reload();
+};
+
+// ---------- init ----------
+(async () => {
+  try {
+    const session = await api('/api/session');
+    if (session.authRequired && !session.authenticated) return showLogin();
+    if (session.authRequired) $('logoutBtn').classList.remove('hidden');
+    await bootApp();
+  } catch (e) {
+    showLogin();
+    show($('loginMsg'), e.message, 'err');
+  }
+})();
+</script>
+</body>
+</html>

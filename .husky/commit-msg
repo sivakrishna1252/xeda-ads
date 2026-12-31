@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+# Conventional Commits only: type(scope): summary  (summary <= 72 chars)
+first_line=$(head -n1 "$1")
+
+case "$first_line" in
+  Merge\ *|Revert\ *) exit 0 ;;
+esac
+
+pattern='^(feat|fix|perf|refactor|docs|test|build|ci|chore)(\([a-z0-9_-]+\))?!?: [^ ].{0,71}$'
+if ! printf '%s\n' "$first_line" | grep -Eq "$pattern"; then
+  echo "Commit message must look like: type(scope): summary"
+  echo "  types: feat fix perf refactor docs test build ci chore"
+  echo "  example: ci(jenkins): deploy xeda ads on port 6042"
+  exit 1
+fi
+
+summary=${first_line#*: }
+case "$(printf '%s' "$summary" | tr '[:upper:]' '[:lower:]')" in
+  update|updates|wip|changes|final|misc|fix|fixes|"fix stuff"|asdf)
+    echo "Commit summary '$summary' is too vague — say what changed."
+    exit 1
+    ;;
+esac
+case "$summary" in
+  *.) echo "Commit summary must not end with a period."; exit 1 ;;
+esac

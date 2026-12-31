@@ -1,0 +1,26 @@
+{
+  "name": "xeda-ads",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Xeda Ads WhatsApp Cloud API broadcaster with batch limits and scheduling",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "lint": "node --check server.js",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.js": [
+      "node --check"
+    ]
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2"
+  }
+}

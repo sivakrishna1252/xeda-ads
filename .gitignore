@@ -1,0 +1,14 @@
+node_modules/
+data/config.json
+data/state.json
+data/uploads/
+data/server.log
+contacts/
+.env
+.env.*
+!.env.example
+deploy/secrets/
+*.xlsx
+*.xls
+.DS_Store
+npm-debug.log*

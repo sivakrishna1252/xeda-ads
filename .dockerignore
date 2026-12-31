@@ -1,0 +1,14 @@
+.git
+.husky
+node_modules
+data
+contacts
+.env
+.env.*
+!.env.example
+deploy/secrets
+*.xlsx
+*.xls
+README.md
+Jenkinsfile
+npm-debug.log*
