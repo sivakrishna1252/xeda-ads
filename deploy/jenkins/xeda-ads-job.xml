@@ -33,7 +33,7 @@
         <source class="org.jenkinsci.plugins.github_branch_source.GitHubSCMSource" plugin="github-branch-source">
           <id>xeda-ads-github</id>
           <apiUri>https://api.github.com</apiUri>
-          <credentialsId>harsh-apparatus-github</credentialsId>
+          <credentialsId>harsh-apparatus</credentialsId>
           <repoOwner>sivakrishna1252</repoOwner>
           <repository>xeda-ads</repository>
           <repositoryUrl>https://github.com/sivakrishna1252/xeda-ads.git</repositoryUrl>

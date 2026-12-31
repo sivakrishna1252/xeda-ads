@@ -4,7 +4,7 @@ WORKDIR /app
 # .npmrc copied with the lockfile so npm ci matches local installs.
 COPY package.json package-lock.json .npmrc* ./
 ENV HUSKY=0
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --ignore-scripts
 COPY server.js ./
 COPY public ./public
 ENV NODE_ENV=production \
