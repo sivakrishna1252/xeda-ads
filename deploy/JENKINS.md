@@ -7,6 +7,7 @@
 | Jenkins | https://jenkins.aspune2.cloud |
 | Job | `6042_xeda-ads` |
 | GitHub | `sivakrishna1252/xeda-ads` |
+| GitHub credential | `harsh-apparatus` |
 | Secret file ID | `xeda-ads-env` |
 | Data volume | `xeda-ads-data` → `/data` in the container |
 
