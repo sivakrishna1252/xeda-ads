@@ -62,6 +62,8 @@
   <div class="card">
     <h2>Sign in</h2>
     <p class="muted">Xeda Ads WhatsApp broadcaster</p>
+    <label>ID</label>
+    <input id="loginUser" type="text" autocomplete="username" spellcheck="false">
     <label>Password</label>
     <input id="loginPassword" type="password" autocomplete="current-password">
     <div class="actions">
@@ -584,7 +586,7 @@ async function poll() {
 function showLogin() {
   $('loginGate').classList.remove('hidden');
   $('logoutBtn').classList.add('hidden');
-  $('loginPassword').focus();
+  $('loginUser').focus();
 }
 function hideLogin() { $('loginGate').classList.add('hidden'); }
 
@@ -600,7 +602,7 @@ async function bootApp() {
 $('loginBtn').onclick = async () => {
   try {
     show($('loginMsg'), 'Signing in…');
-    await post('/api/login', { password: $('loginPassword').value });
+    await post('/api/login', { user: $('loginUser').value, password: $('loginPassword').value });
     $('loginPassword').value = '';
     show($('loginMsg'), '');
     hideLogin();
@@ -608,6 +610,7 @@ $('loginBtn').onclick = async () => {
     await bootApp();
   } catch (e) { show($('loginMsg'), e.message, 'err'); }
 };
+$('loginUser').onkeydown = e => { if (e.key === 'Enter') $('loginPassword').focus(); };
 $('loginPassword').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
 $('logoutBtn').onclick = async () => {
   await post('/api/logout');

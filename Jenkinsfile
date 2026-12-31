@@ -100,6 +100,7 @@ need_key() {
   fi
 }
 
+need_key APP_USER
 need_key APP_PASSWORD
 need_key WHATSAPP_TOKEN
 need_key WHATSAPP_PHONE_NUMBER_ID
