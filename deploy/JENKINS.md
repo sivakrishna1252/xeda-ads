@@ -6,6 +6,7 @@
 | Host port | `6042` (bound to `127.0.0.1`) |
 | Jenkins | https://jenkins.aspune2.cloud |
 | Job | `6042_xeda-ads` |
+| GitHub | `sivakrishna1252/xeda-ads` |
 | Secret file ID | `xeda-ads-env` |
 | Data volume | `xeda-ads-data` → `/data` in the container |
 

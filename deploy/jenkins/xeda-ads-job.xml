@@ -34,9 +34,9 @@
           <id>xeda-ads-github</id>
           <apiUri>https://api.github.com</apiUri>
           <credentialsId>harsh-apparatus-github</credentialsId>
-          <repoOwner>harsh-apparatus</repoOwner>
+          <repoOwner>sivakrishna1252</repoOwner>
           <repository>xeda-ads</repository>
-          <repositoryUrl>https://github.com/harsh-apparatus/xeda-ads.git</repositoryUrl>
+          <repositoryUrl>https://github.com/sivakrishna1252/xeda-ads.git</repositoryUrl>
           <traits>
             <org.jenkinsci.plugins.github__branch__source.BranchDiscoveryTrait>
               <strategyId>1</strategyId>
